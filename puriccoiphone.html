@@ -1,0 +1,769 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>PURICCO Cố Lên Nào</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        body {
+            background: linear-gradient(135deg, #2980b9, #6dd5fa);
+            color: #fff;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            overflow: hidden;
+            user-select: none;
+            touch-action: manipulation;
+        }
+        #game-container {
+            position: relative;
+            width: min(96vw, 900px);
+            aspect-ratio: 900 / 500;
+            box-shadow: 0 15px 35px rgba(0, 60, 110, 0.35);
+            border-radius: 16px;
+            overflow: hidden;
+            border: 4px solid #ffffff;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(to bottom, #38bdf8 0%, #bae6fd 65%, #e0f2fe 100%);
+        }
+        #ui-layer {
+            position: absolute;
+            top: 14px;
+            left: 16px;
+            display: flex;
+            gap: 16px;
+            pointer-events: none;
+            font-size: clamp(14px, 2.2vw, 20px);
+            font-weight: bold;
+            color: #0f172a;
+            background: rgba(255, 255, 255, 0.82);
+            padding: 6px 14px;
+            border-radius: 30px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+            z-index: 5;
+        }
+        #controls-hint {
+            position: absolute;
+            top: 14px;
+            right: 16px;
+            font-size: clamp(11px, 1.5vw, 13px);
+            color: #0369a1;
+            background: rgba(255, 255, 255, 0.78);
+            padding: 5px 12px;
+            border-radius: 20px;
+            pointer-events: none;
+            z-index: 5;
+        }
+        #touch-controls {
+            position: absolute;
+            bottom: 14px;
+            left: 16px;
+            right: 16px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            z-index: 6;
+            pointer-events: none;
+        }
+        .move-group {
+            display: flex;
+            gap: 12px;
+            pointer-events: auto;
+        }
+        .touch-btn {
+            min-width: 58px;
+            height: 52px;
+            padding: 0 16px;
+            font-size: 16px;
+            font-weight: bold;
+            color: #0f172a;
+            background: rgba(255, 255, 255, 0.88);
+            border: 2px solid #0284c7;
+            border-radius: 14px;
+            box-shadow: 0 4px 10px rgba(2, 132, 199, 0.25);
+            cursor: pointer;
+            pointer-events: auto;
+            touch-action: none;
+        }
+        .touch-btn:active, .touch-btn.active {
+            background: #fde047;
+            transform: scale(0.95);
+        }
+        .jump-btn {
+            background: linear-gradient(45deg, #f97316, #ef4444);
+            color: #fff;
+            border-color: #fff;
+            padding: 0 24px;
+        }
+        #overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(14, 116, 144, 0.88);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 20px;
+            z-index: 10;
+        }
+        h1 {
+            font-size: clamp(24px, 4.5vw, 44px);
+            color: #fde047;
+            text-shadow: 2px 3px 0px #0369a1;
+            margin-bottom: 12px;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+        p {
+            font-size: clamp(14px, 2vw, 18px);
+            color: #ffffff;
+            margin-bottom: 22px;
+            line-height: 1.6;
+        }
+        .key-badge {
+            display: inline-block;
+            background: #ffffff;
+            border: 2px solid #0284c7;
+            border-radius: 6px;
+            padding: 2px 10px;
+            font-weight: bold;
+            color: #0284c7;
+        }
+        #startBtn {
+            padding: 14px 36px;
+            font-size: clamp(16px, 2.2vw, 20px);
+            font-weight: bold;
+            color: #fff;
+            background: linear-gradient(45deg, #f97316, #ef4444);
+            border: 3px solid #fff;
+            border-radius: 50px;
+            cursor: pointer;
+            box-shadow: 0 6px 15px rgba(239, 68, 68, 0.4);
+            transition: transform 0.15s;
+            pointer-events: auto;
+        }
+        #startBtn:hover { transform: scale(1.06); }
+        #startBtn:active { transform: scale(0.95); }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <canvas id="gameCanvas" width="900" height="500"></canvas>
+    <div id="ui-layer">
+        <div>Bước nhảy: <span id="score" style="color:#e11d48;">0</span></div>
+        <div>Kỷ lục: <span id="highScore" style="color:#d97706;">0</span></div>
+    </div>
+    <div id="controls-hint">
+        Phím: <b>H</b> (Trái) | <b>L</b> (Phải) | <b>Space</b> (Nhảy)
+    </div>
+
+    <div id="touch-controls">
+        <div class="move-group">
+            <button id="btnLeft" class="touch-btn" type="button">H (Trái)</button>
+            <button id="btnRight" class="touch-btn" type="button">L (Phải)</button>
+        </div>
+        <button id="btnJump" class="touch-btn jump-btn" type="button">Space (Nhảy)</button>
+    </div>
+
+    <div id="overlay">
+        <h1 id="title">PURICCO CỐ LÊN NÀO</h1>
+        <p id="subtitle">
+            Giữ <span class="key-badge">L</span> để sang phải, <span class="key-badge">H</span> để sang trái<br>
+            và nhấn <span class="key-badge">Space</span> để nhảy lên bậc thang!
+        </p>
+        <button id="startBtn" type="button" onclick="initGame()">BẮT ĐẦU CHƠI</button>
+    </div>
+</div>
+
+<script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const scoreEl = document.getElementById('score');
+    const highScoreEl = document.getElementById('highScore');
+    const overlay = document.getElementById('overlay');
+    const titleEl = document.getElementById('title');
+    const subtitleEl = document.getElementById('subtitle');
+
+    const WORDS = ["PURICCO", "CỐ", "LÊN", "NÀO"];
+    const COLORS = ["#e11d48", "#f59e0b", "#10b981", "#2563eb"];
+
+    let highScore = 0;
+    try {
+        highScore = localStorage.getItem('puricco_highscore') || 0;
+    } catch (e) {}
+    highScoreEl.textContent = highScore;
+
+    const GRAVITY = 0.55;
+    const JUMP_FORCE = -12;
+    const MOVE_SPEED = 4.8;
+    const STEP_WIDTH = 145;
+    const STEP_HEIGHT = 30;
+    const STEP_GAP_X = 205;
+    const STEP_RISE_Y = 38;
+
+    let ball, steps, fadingSteps, camera, score, isPlaying = false, wordIndex, nextStepX, nextStepY, stepCounter = 0;
+    let animFrameId = null;
+    let frameTick = 0;
+
+    let pigCelebration = {
+        active: false,
+        yOffset: 240,
+        timer: 0,
+        milestoneScore: 0
+    };
+
+    const clouds = [
+        { x: 130, y: 110, scale: 0.9, speed: 0.25 },
+        { x: 420, y: 80, scale: 1.1, speed: 0.18 },
+        { x: 650, y: 150, scale: 0.75, speed: 0.3 }
+    ];
+
+    const keys = {
+        left: false,
+        right: false
+    };
+
+    function fillRoundedRect(ctx, x, y, width, height, radius) {
+        ctx.beginPath();
+        ctx.moveTo(x + radius, y);
+        ctx.lineTo(x + width - radius, y);
+        ctx.quadraticCurveTo(x + width, y, x + width, y + radius);
+        ctx.lineTo(x + width, y + height - radius);
+        ctx.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
+        ctx.lineTo(x + radius, y + height);
+        ctx.quadraticCurveTo(x, y + height, x, y + height - radius);
+        ctx.lineTo(x, y + radius);
+        ctx.quadraticCurveTo(x, y, x + radius, y);
+        ctx.closePath();
+        ctx.fill();
+    }
+
+    function initGame() {
+        if (animFrameId) {
+            cancelAnimationFrame(animFrameId);
+        }
+
+        score = 0;
+        wordIndex = 0;
+        stepCounter = 0;
+        frameTick = 0;
+        scoreEl.textContent = score;
+        steps = [];
+        fadingSteps = [];
+        keys.left = false;
+        keys.right = false;
+
+        pigCelebration = {
+            active: false,
+            yOffset: 240,
+            timer: 0,
+            milestoneScore: 0
+        };
+
+        nextStepX = 120;
+        nextStepY = 380;
+        for (let i = 0; i < 3; i++) {
+            spawnStep();
+        }
+
+        const firstStep = steps[0];
+        ball = {
+            x: firstStep.x + STEP_WIDTH / 2,
+            y: firstStep.y - 18,
+            radius: 18,
+            vx: 0,
+            vy: 0,
+            grounded: true,
+            rotation: 0
+        };
+
+        camera = { x: ball.x - 250, y: ball.y - 300 };
+        isPlaying = true;
+        overlay.style.display = 'none';
+        window.focus();
+        gameLoop();
+    }
+
+    function spawnStep() {
+        const text = WORDS[wordIndex % WORDS.length];
+        const color = COLORS[wordIndex % COLORS.length];
+        steps.push({
+            id: stepCounter++,
+            x: nextStepX,
+            y: nextStepY,
+            width: STEP_WIDTH,
+            height: STEP_HEIGHT,
+            text: text,
+            color: color,
+            visited: stepCounter === 1
+        });
+        wordIndex++;
+        nextStepX += STEP_GAP_X;
+        nextStepY -= STEP_RISE_Y;
+    }
+
+    function jump() {
+        if (!isPlaying) return;
+        if (ball.grounded) {
+            ball.vy = JUMP_FORCE;
+            ball.grounded = false;
+        }
+    }
+
+    window.addEventListener('keydown', (e) => {
+        const key = e.key.toLowerCase();
+        if (e.code === 'KeyL' || key === 'l') keys.right = true;
+        if (e.code === 'KeyH' || key === 'h') keys.left = true;
+        if (e.code === 'Space' || e.key === ' ') {
+            e.preventDefault();
+            if (!isPlaying) initGame();
+            else jump();
+        }
+        if (e.code === 'Enter' && !isPlaying) {
+            e.preventDefault();
+            initGame();
+        }
+    });
+
+    window.addEventListener('keyup', (e) => {
+        const key = e.key.toLowerCase();
+        if (e.code === 'KeyL' || key === 'l') keys.right = false;
+        if (e.code === 'KeyH' || key === 'h') keys.left = false;
+    });
+
+    // Gắn sự kiện cảm ứng cho iPhone / điện thoại
+    const btnLeft = document.getElementById('btnLeft');
+    const btnRight = document.getElementById('btnRight');
+    const btnJump = document.getElementById('btnJump');
+
+    function bindHoldButton(el, dirKey) {
+        const startHold = (e) => {
+            e.preventDefault();
+            keys[dirKey] = true;
+            el.classList.add('active');
+        };
+        const endHold = (e) => {
+            e.preventDefault();
+            keys[dirKey] = false;
+            el.classList.remove('active');
+        };
+        el.addEventListener('touchstart', startHold, { passive: false });
+        el.addEventListener('touchend', endHold, { passive: false });
+        el.addEventListener('touchcancel', endHold, { passive: false });
+        el.addEventListener('mousedown', startHold);
+        el.addEventListener('mouseup', endHold);
+        el.addEventListener('mouseleave', endHold);
+    }
+
+    bindHoldButton(btnLeft, 'left');
+    bindHoldButton(btnRight, 'right');
+
+    btnJump.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        btnJump.classList.add('active');
+        if (!isPlaying) initGame();
+        else jump();
+    }, { passive: false });
+    btnJump.addEventListener('touchend', () => btnJump.classList.remove('active'));
+    btnJump.addEventListener('mousedown', (e) => {
+        e.preventDefault();
+        if (!isPlaying) initGame();
+        else jump();
+    });
+
+    function triggerPigCelebration(currentScore) {
+        pigCelebration.active = true;
+        pigCelebration.timer = 210;
+        pigCelebration.milestoneScore = currentScore;
+    }
+
+    function update() {
+        frameTick++;
+
+        for (let c of clouds) {
+            c.x += c.speed;
+            if (c.x > canvas.width + 100) c.x = -100;
+        }
+
+        if (pigCelebration.active) {
+            if (pigCelebration.timer > 0) {
+                pigCelebration.yOffset += (0 - pigCelebration.yOffset) * 0.12;
+                pigCelebration.timer--;
+            } else {
+                pigCelebration.yOffset += (240 - pigCelebration.yOffset) * 0.1;
+                if (pigCelebration.yOffset > 230) {
+                    pigCelebration.active = false;
+                }
+            }
+        }
+
+        ball.vx = 0;
+        if (keys.right) ball.vx += MOVE_SPEED;
+        if (keys.left) ball.vx -= MOVE_SPEED;
+
+        ball.x += ball.vx;
+        ball.rotation += ball.vx * 0.05;
+
+        ball.vy += GRAVITY;
+        ball.y += ball.vy;
+        ball.grounded = false;
+
+        for (let i = 0; i < steps.length; i++) {
+            let s = steps[i];
+            if (
+                ball.vy >= 0 &&
+                ball.x + ball.radius * 0.6 > s.x &&
+                ball.x - ball.radius * 0.6 < s.x + s.width &&
+                ball.y + ball.radius >= s.y &&
+                ball.y + ball.radius <= s.y + s.height + ball.vy + 4
+            ) {
+                ball.y = s.y - ball.radius;
+                ball.vy = 0;
+                ball.grounded = true;
+
+                if (!s.visited) {
+                    s.visited = true;
+                    score++;
+                    scoreEl.textContent = score;
+                    if (score > highScore) {
+                        highScore = score;
+                        highScoreEl.textContent = highScore;
+                        try { localStorage.setItem('puricco_highscore', highScore); } catch (e) {}
+                    }
+
+                    if (score > 0 && score % 20 === 0) {
+                        triggerPigCelebration(score);
+                    }
+
+                    spawnStep();
+                    spawnStep();
+
+                    const prevIndex = i - 1;
+                    if (prevIndex >= 0) {
+                        const removed = steps.splice(prevIndex, 1)[0];
+                        fadingSteps.push({ ...removed, alpha: 1, vy: 2 });
+                    }
+                }
+                break;
+            }
+        }
+
+        for (let i = fadingSteps.length - 1; i >= 0; i--) {
+            fadingSteps[i].y += fadingSteps[i].vy;
+            fadingSteps[i].alpha -= 0.04;
+            if (fadingSteps[i].alpha <= 0) {
+                fadingSteps.splice(i, 1);
+            }
+        }
+
+        const targetCamX = ball.x - 250;
+        const targetCamY = ball.y - 300;
+        camera.x += (targetCamX - camera.x) * 0.1;
+        camera.y += (targetCamY - camera.y) * 0.1;
+
+        const lowestStepY = steps.length > 0 ? steps[0].y : ball.y;
+        if (ball.y > lowestStepY + 250) {
+            gameOver();
+        }
+    }
+
+    function drawSkyAndSun() {
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+        for (let c of clouds) {
+            ctx.save();
+            ctx.translate(c.x, c.y);
+            ctx.scale(c.scale, c.scale);
+            ctx.beginPath();
+            ctx.arc(0, 0, 26, 0, Math.PI * 2);
+            ctx.arc(24, -8, 32, 0, Math.PI * 2);
+            ctx.arc(54, 0, 25, 0, Math.PI * 2);
+            ctx.arc(26, 10, 26, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+        }
+
+        const sunX = 805;
+        const sunY = 85;
+        ctx.save();
+        ctx.translate(sunX, sunY);
+
+        const glow = ctx.createRadialGradient(0, 0, 25, 0, 0, 75);
+        glow.addColorStop(0, 'rgba(253, 224, 71, 0.7)');
+        glow.addColorStop(1, 'rgba(253, 224, 71, 0)');
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(0, 0, 75, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.save();
+        ctx.rotate(frameTick * 0.01);
+        ctx.fillStyle = '#facc15';
+        const rayCount = 12;
+        for (let i = 0; i < rayCount; i++) {
+            ctx.rotate((Math.PI * 2) / rayCount);
+            ctx.beginPath();
+            ctx.moveTo(-6, -42);
+            ctx.lineTo(0, -58);
+            ctx.lineTo(6, -42);
+            ctx.closePath();
+            ctx.fill();
+        }
+        ctx.restore();
+
+        ctx.fillStyle = '#fde047';
+        ctx.strokeStyle = '#f59e0b';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(0, 0, 36, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#1e293b';
+        ctx.beginPath();
+        ctx.arc(-11, -6, 4, 0, Math.PI * 2);
+        ctx.arc(11, -6, 4, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(-12, -7.5, 1.5, 0, Math.PI * 2);
+        ctx.arc(10, -7.5, 1.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = 'rgba(244, 63, 94, 0.45)';
+        ctx.beginPath();
+        ctx.ellipse(-18, 4, 6, 3.5, 0, 0, Math.PI * 2);
+        ctx.ellipse(18, 4, 6, 3.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = '#1e293b';
+        ctx.lineWidth = 2.8;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.arc(0, 4, 11, 0.15 * Math.PI, 0.85 * Math.PI);
+        ctx.stroke();
+
+        ctx.restore();
+    }
+
+    function drawCartoonPig() {
+        if (!pigCelebration.active && pigCelebration.yOffset >= 230) return;
+
+        const baseX = 720;
+        const baseY = 475 + pigCelebration.yOffset;
+        const waveAngle = Math.sin(frameTick * 0.18) * 0.28;
+
+        ctx.save();
+        ctx.translate(baseX, baseY);
+
+        ctx.save();
+        ctx.translate(-38, -55);
+        ctx.rotate(waveAngle - 0.25);
+
+        ctx.fillStyle = '#f472b6';
+        ctx.strokeStyle = '#db2777';
+        ctx.lineWidth = 2.5;
+        fillRoundedRect(ctx, -10, -55, 18, 60, 9);
+        ctx.stroke();
+
+        ctx.fillStyle = '#92400e';
+        ctx.fillRect(-5, -145, 6, 105);
+        ctx.fillStyle = '#facc15';
+        ctx.beginPath();
+        ctx.arc(-2, -148, 6, 0, Math.PI * 2);
+        ctx.fill();
+
+        const flagFlutter = Math.sin(frameTick * 0.25) * 4;
+        ctx.fillStyle = '#ef4444';
+        ctx.strokeStyle = '#b91c1c';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(1, -142);
+        ctx.quadraticCurveTo(45, -148 + flagFlutter, 92, -138 - flagFlutter);
+        ctx.lineTo(92, -92 - flagFlutter);
+        ctx.quadraticCurveTo(45, -102 + flagFlutter, 1, -96);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#fef08a';
+        ctx.font = 'bold 24px Segoe UI, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(pigCelebration.milestoneScore, 46, -118);
+
+        ctx.restore();
+
+        ctx.fillStyle = '#f9a8d4';
+        ctx.strokeStyle = '#db2777';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.ellipse(0, -10, 52, 65, 0, Math.PI, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#f472b6';
+        ctx.beginPath();
+        ctx.moveTo(-36, -115);
+        ctx.quadraticCurveTo(-55, -155, -20, -135);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(36, -115);
+        ctx.quadraticCurveTo(55, -155, 20, -135);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#fbcfe8';
+        ctx.beginPath();
+        ctx.ellipse(0, -92, 50, 44, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#1e293b';
+        ctx.beginPath();
+        ctx.arc(-20, -106, 5, 0, Math.PI * 2);
+        ctx.arc(20, -106, 5, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#fff';
+        ctx.beginPath();
+        ctx.arc(-21.5, -107.5, 1.8, 0, Math.PI * 2);
+        ctx.arc(18.5, -107.5, 1.8, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#f472b6';
+        ctx.strokeStyle = '#db2777';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(-14, -95);
+        ctx.lineTo(-42, -82);
+        ctx.arc(-42, -70, 15, -Math.PI / 2, Math.PI / 2, true);
+        ctx.lineTo(-10, -58);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#ec4899';
+        ctx.beginPath();
+        ctx.ellipse(-43, -70, 11, 15, -0.15, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#831843';
+        ctx.beginPath();
+        ctx.ellipse(-46, -74, 2.5, 4.5, -0.15, 0, Math.PI * 2);
+        ctx.ellipse(-40, -68, 2.5, 4.5, -0.15, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#f472b6';
+        ctx.beginPath();
+        ctx.ellipse(48, -48, 12, 20, -0.4 + Math.cos(frameTick * 0.18) * 0.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.restore();
+    }
+
+    function drawStep(s, alpha = 1) {
+        ctx.save();
+        ctx.globalAlpha = alpha;
+
+        ctx.fillStyle = 'rgba(3, 105, 161, 0.25)';
+        fillRoundedRect(ctx, s.x - camera.x + 4, s.y - camera.y + 6, s.width, s.height, 10);
+
+        ctx.fillStyle = s.color;
+        fillRoundedRect(ctx, s.x - camera.x, s.y - camera.y, s.width, s.height, 10);
+
+        ctx.fillStyle = 'rgba(255,255,255,0.35)';
+        ctx.fillRect(s.x - camera.x + 8, s.y - camera.y + 3, s.width - 16, 4);
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 18px Segoe UI, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(s.text, s.x - camera.x + s.width / 2, s.y - camera.y + s.height / 2 + 1);
+
+        ctx.restore();
+    }
+
+    function draw() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        drawSkyAndSun();
+
+        for (let s of fadingSteps) {
+            drawStep(s, s.alpha);
+        }
+        for (let s of steps) {
+            drawStep(s, 1);
+        }
+
+        ctx.save();
+        const bx = ball.x - camera.x;
+        const by = ball.y - camera.y;
+
+        ctx.translate(bx, by);
+        ctx.rotate(ball.rotation);
+
+        const grad = ctx.createRadialGradient(-5, -5, 3, 0, 0, ball.radius);
+        grad.addColorStop(0, '#ffffff');
+        grad.addColorStop(0.45, '#fb923c');
+        grad.addColorStop(1, '#dc2626');
+
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(0, 0, ball.radius, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.75)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(-ball.radius + 3, 0);
+        ctx.lineTo(ball.radius - 3, 0);
+        ctx.stroke();
+
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, ball.radius, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+
+        drawCartoonPig();
+    }
+
+    function gameOver() {
+        isPlaying = false;
+        titleEl.textContent = "RƠI MẤT RỒI!";
+        subtitleEl.innerHTML = `Bạn đã nhảy được <b>${score}</b> bước.<br>Nhấn nút bên dưới để chơi lại!`;
+        document.getElementById('startBtn').textContent = "CHƠI LẠI";
+        overlay.style.display = 'flex';
+    }
+
+    function gameLoop() {
+        if (!isPlaying) return;
+        update();
+        draw();
+        animFrameId = requestAnimationFrame(gameLoop);
+    }
+</script>
+
+</body>
+</html>
